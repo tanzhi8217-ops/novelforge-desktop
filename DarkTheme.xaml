@@ -9,6 +9,7 @@
  <SolidColorBrush x:Key="TextBrush" Color="#E8EBF1"/>
  <SolidColorBrush x:Key="MutedBrush" Color="#A9B1BE"/>
  <SolidColorBrush x:Key="AccentBrush" Color="#8DDBBC"/>
+ <SolidColorBrush x:Key="DangerBrush" Color="#F08A8A"/>
  <SolidColorBrush x:Key="AccentBackground" Color="#24533F"/>
  <SolidColorBrush x:Key="SelectionBackground" Color="#254638"/>
  <SolidColorBrush x:Key="FocusBrush" Color="#EFC386"/>

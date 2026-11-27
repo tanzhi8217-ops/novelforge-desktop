@@ -206,17 +206,19 @@ namespace NovelForge {
                 status.Text = "已删除所选伏笔。";
             };
 
-            forePanel.Children.Add(Dialogs.Label("第二层分卷压缩摘要（每满 " + MemoryEngine.VolumeSpan + " 章可用逻辑大脑压缩为卷级总述）"));
+            forePanel.Children.Add(Dialogs.Label("分卷摘要 · 每卷 " + MemoryEngine.VolumeSpan + " 章，保留最近 " + MemoryEngine.RecentSummaryWindow + " 章"));
             var volBox = Dialogs.Input("", true);
             volBox.IsReadOnly = true;
             volBox.Height = 130;
             forePanel.Children.Add(volBox);
 
             Action refreshVolumes = () => {
-                if (book.VolumeSummaries.Count == 0) {
-                    volBox.Text = "尚未生成分卷压缩摘要。当章节超过 " + MemoryEngine.VolumeSpan + " 章时，可点击下方按钮调用逻辑模型压缩归档。";
+                var savedSummaries = book.VolumeSummaries.Where(v => v != null).ToArray();
+                if (savedSummaries.Length == 0) {
+                    volBox.Text = "尚无分卷摘要。首卷可在写满 "
+                        + (MemoryEngine.VolumeSpan + MemoryEngine.RecentSummaryWindow) + " 章后压缩。";
                 } else {
-                    volBox.Text = string.Join("\r\n\r\n", book.VolumeSummaries
+                    volBox.Text = string.Join("\r\n\r\n", savedSummaries
                         .OrderBy(v => v.StartChapter)
                         .Select(v => "【第" + v.StartChapter + "–" + v.EndChapter + "章 · " + v.Title + "】\r\n" + v.Summary)
                         .ToArray());
@@ -232,14 +234,15 @@ namespace NovelForge {
 
             compressBtn.Click += async (s, e) => {
                 if (job != null || client == null) return;
-                int covered = book.VolumeSummaries.Count > 0 ? book.VolumeSummaries.Max(v => v.EndChapter) : 0;
-                int startCh = covered + 1;
-                int maxEligible = Math.Max(0, book.Chapters.Count - MemoryEngine.RecentSummaryWindow);
-                if (startCh > maxEligible) {
-                    status.Text = "当前没有可压缩的旧卷（需保留最近 " + MemoryEngine.RecentSummaryWindow + " 章作为强记忆）。";
+                int startCh, endCh;
+                string reason;
+                if (!MemoryEngine.TryGetNextCompressibleVolume(book, out startCh, out endCh, out reason)) {
+                    status.Text = reason;
                     return;
                 }
-                int endCh = Math.Min(maxEligible, startCh + MemoryEngine.VolumeSpan - 1);
+                if (reason.Length > 0 && MessageBox.Show(window, reason + "\r\n\r\n继续压缩这一卷？",
+                    "缺少章末摘要", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                    return;
                 using (var cts = new CancellationTokenSource()) {
                     job = cts;
                     tabs.IsEnabled = false; saveBtn.IsEnabled = false; stopBtn.Visibility = Visibility.Visible;
@@ -247,13 +250,23 @@ namespace NovelForge {
                     try {
                         string prompt = MemoryEngine.BuildVolumeCompressPrompt(book, startCh, endCh);
                         string compressed = await client.GenerateAsync(ModelRole.Logic, prompt, 768, new Progress<string>(m => status.Text = m), cts.Token);
-                        book.VolumeSummaries.Add(new VolumeSummary {
+                        cts.Token.ThrowIfCancellationRequested();
+                        if (string.IsNullOrWhiteSpace(compressed)) {
+                            status.Text = "逻辑模型返回空白卷摘要，请重试。";
+                            return;
+                        }
+                        string reviewed = Dialogs.Review(window, "审阅第 " + startCh + "–" + endCh + " 章卷摘要",
+                            compressed.Trim(), "卷摘要", false);
+                        if (reviewed == null) {
+                            status.Text = "已放弃本次卷摘要。";
+                            return;
+                        }
+                        MemoryEngine.CommitVolumeSummary(library, book, new VolumeSummary {
                             StartChapter = startCh,
                             EndChapter = endCh,
                             Title = "第" + (book.VolumeSummaries.Count + 1) + "卷总述",
-                            Summary = compressed.Trim()
+                            Summary = reviewed.Trim()
                         });
-                        library.Save(book);
                         refreshVolumes();
                         status.Text = "已压缩并保存第 " + startCh + "–" + endCh + " 章卷摘要。";
                     } catch (OperationCanceledException) {

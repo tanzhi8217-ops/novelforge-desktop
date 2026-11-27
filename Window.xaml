@@ -3,7 +3,7 @@
  FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="14" Background="{DynamicResource AppBackground}" Foreground="{DynamicResource TextBrush}" UseLayoutRounding="True">
  <DockPanel>
   <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBackground}" Padding="22,12">
-   <DockPanel><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button x:Name="ProjectButton" Content="创作导航" Style="{DynamicResource Primary}"/><Button x:Name="LedgerButton" Content="账本与质检"/><Button x:Name="TrainingButton" Content="文风与训练"/><Button x:Name="ModelButton" Content="模型设置"/><Button x:Name="ExportButton" Content="导出全书 TXT"/></StackPanel>
+   <DockPanel><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button x:Name="ProjectButton" Content="创作导航"/><Button x:Name="LedgerButton" Content="账本与质检"/><Button x:Name="TrainingButton" Content="文风与训练"/><Button x:Name="ModelButton" Content="模型设置"/><Button x:Name="ExportButton" Content="导出全书 TXT"/></StackPanel>
     <TextBlock Text="网文工坊" Foreground="{DynamicResource TextBrush}" FontWeight="Bold" FontSize="23" VerticalAlignment="Center"/></DockPanel>
   </Border>
   <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBackground}" Padding="15,5">
@@ -49,7 +49,10 @@
      </StackPanel></ScrollViewer></TabItem>
     </TabControl>
     <StackPanel Grid.Row="2" Margin="0,10,0,0">
-     <TextBlock Text="这一次想怎么写？" FontWeight="SemiBold" Margin="0,0,0,5"/>
+     <DockPanel Margin="0,0,0,5">
+      <TextBlock DockPanel.Dock="Left" Text="这一次想怎么写？" FontWeight="SemiBold" Margin="0,0,12,0"/>
+      <TextBlock x:Name="RuntimeSummary" TextAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+     </DockPanel>
      <Grid><TextBox x:Name="Wish" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="63"/><TextBlock x:Name="WishHint" IsHitTestVisible="False" Foreground="{DynamicResource MutedBrush}" Margin="10,8" TextTrimming="CharacterEllipsis" Text="例如：写 2000 字。按本章细纲推进，严禁水字数。"/></Grid>
      <DockPanel Margin="0,7,0,0"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button x:Name="Cancel" Content="停止生成" Visibility="Collapsed"/><Button x:Name="Continue" Content="接着正文续写"/><Button x:Name="Write" Style="{DynamicResource Primary}" Content="AI 写本章"/></StackPanel>
       <Button x:Name="UndoAI" HorizontalAlignment="Left" Content="撤回上次写入" Padding="8,3" FontSize="12" ToolTip="恢复本章上次采纳 AI 正文与账本之前的版本"/>

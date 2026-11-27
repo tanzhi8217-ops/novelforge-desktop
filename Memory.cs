@@ -30,6 +30,52 @@ namespace NovelForge {
         public const int Layer3Budget = 3200;
         public const int Layer4Budget = 2400;
 
+        public static bool TryGetNextCompressibleVolume(Book book, out int startChapter, out int endChapter, out string reason) {
+            int covered = book.VolumeSummaries == null ? 0 : book.VolumeSummaries
+                .Where(v => v != null && v.StartChapter > 0 && v.EndChapter >= v.StartChapter)
+                .Select(v => v.EndChapter).DefaultIfEmpty(0).Max();
+            startChapter = covered + 1;
+            endChapter = startChapter + VolumeSpan - 1;
+            int completed = book.Chapters.TakeWhile(ch => ch != null &&
+                (!string.IsNullOrWhiteSpace(ch.Text) || !string.IsNullOrWhiteSpace(ch.Summary))).Count();
+            int remaining = endChapter + RecentSummaryWindow - completed;
+            if (remaining > 0) {
+                reason = "还差 " + remaining + " 章有效正文或摘要。每卷需满 " + VolumeSpan
+                    + " 章，并保留最近 " + RecentSummaryWindow + " 章。";
+                return false;
+            }
+
+            var missing = Enumerable.Range(startChapter, VolumeSpan)
+                .Where(ch => string.IsNullOrWhiteSpace(book.Chapters[ch - 1].Summary)).ToArray();
+            if (missing.Length == VolumeSpan) {
+                reason = "第 " + startChapter + "–" + endChapter + " 章缺少章末摘要，请先从正文提取摘要。";
+                return false;
+            }
+            reason = missing.Length == 0 ? "" : "以下章节缺少章末摘要：" + string.Join("、", missing)
+                + "。卷摘要只使用已有的章末摘要。";
+            return true;
+        }
+
+        public static void CommitVolumeSummary(Library library, Book book, VolumeSummary summary) {
+            if (summary == null || string.IsNullOrWhiteSpace(summary.Summary))
+                throw new ArgumentException("请填写卷摘要。", "summary");
+
+            int startChapter, endChapter;
+            string reason;
+            if (!TryGetNextCompressibleVolume(book, out startChapter, out endChapter, out reason))
+                throw new InvalidOperationException(reason);
+            if (summary.StartChapter != startChapter || summary.EndChapter != endChapter)
+                throw new InvalidOperationException("卷摘要章号已变化，请重新压缩。");
+
+            book.VolumeSummaries.Add(summary);
+            try {
+                library.Save(book);
+            } catch {
+                book.VolumeSummaries.Remove(summary);
+                throw;
+            }
+        }
+
         static string Slice(string s, int max, bool end) {
             s = (s ?? "").Trim();
             if (max <= 0 || s.Length <= max) return s;

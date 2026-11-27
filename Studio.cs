@@ -54,12 +54,14 @@ namespace NovelForge {
             On("ModelButton", () => {
                 if (Dialogs.Settings(Window, lib.Prefs)) {
                     lib.SavePrefs();
+                    UpdateRuntimeSummary();
                     Status(lib.Prefs.DualModelEnabled ? "双模型路由设置已保存" : "模型设置已保存");
                 }
             });
             On("TrainingButton", () => {
                 Save();
                 TrainingDialog.Show(Window, lib, book, index, Value("Wish"));
+                UpdateRuntimeSummary();
                 Status(book.UseStyleExamples ? "文风库已启用 · 设置已保存" : "训练设置已保存");
             });
             On("UndoAI", Undo);
@@ -70,6 +72,7 @@ namespace NovelForge {
             BindAI("MakePlan", ActionKind.Plan);
             BindAI("MakeSummary", ActionKind.Summary);
             BindAI("CheckChapter", ActionKind.Check);
+            Window.ContentRendered += (s, e) => Field("Manuscript").Focus();
             Window.PreviewKeyDown += (s, e) => {
                 if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) {
                     try { Save(); } catch (Exception ex) { Error(ex); }
@@ -124,7 +127,26 @@ namespace NovelForge {
             string text = Value("Manuscript");
             Get<TextBlock>("Hint").Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             int count = QualityChecker.CountWords(text, book.Quality);
-            Get<TextBlock>("Count").Text = "本章 " + count.ToString("N0") + " 字（目标 " + book.Quality.MinWords + "–" + book.Quality.MaxWords + "）";
+            var label = Get<TextBlock>("Count");
+            string note = "";
+            string brush = "MutedBrush";
+            WordCountState countState = QualityChecker.ClassifyWordCount(count, book.Quality);
+            if (countState == WordCountState.InRange) {
+                brush = "AccentBrush";
+                note = "达标 · ";
+            } else if (countState == WordCountState.AboveMax) {
+                brush = "DangerBrush";
+                note = "超出 " + (count - book.Quality.MaxWords).ToString("N0") + " 字 · ";
+            }
+            label.Foreground = Theme.Brush(brush);
+            label.Text = "本章 " + count.ToString("N0") + " 字（" + note + "目标 "
+                + book.Quality.MinWords + "–" + book.Quality.MaxWords + "）";
+        }
+
+        void UpdateRuntimeSummary() {
+            var status = Get<TextBlock>("RuntimeSummary");
+            status.Text = new DefaultModelClient(library, book).FormatRuntimeSummary();
+            status.ToolTip = status.Text;
         }
 
         void RefreshLists() {
@@ -166,6 +188,7 @@ namespace NovelForge {
                 changed = false;
                 RefreshLists();
                 UpdateStats();
+                UpdateRuntimeSummary();
                 Get<Button>("UndoAI").IsEnabled = c.Previous != null;
                 bool hasFailed = !string.IsNullOrWhiteSpace(c.FailedDraft);
                 Get<Border>("FailedDraftBar").Visibility = hasFailed ? Visibility.Visible : Visibility.Collapsed;

@@ -727,9 +727,161 @@ namespace NovelForge.Tests {
             }
         }
 
+        static void AddWrittenChapters(Book book, int until) {
+            while (book.Chapters.Count < until) book.Chapters.Add(new Chapter());
+            for (int i = 0; i < until; i++) {
+                book.Chapters[i].Text = "第 " + (i + 1) + " 章的测试正文。";
+                book.Chapters[i].Summary = "确认的第 " + (i + 1) + " 章摘要。";
+            }
+        }
+
+        static void Test15_VolumeRequiresThirtyWrittenChapters() {
+            foreach (int written in new[] { 6, 29 }) {
+                var book = new Book();
+                AddWrittenChapters(book, written);
+                int start, end;
+                string reason;
+                Assert(!MemoryEngine.TryGetNextCompressibleVolume(book, out start, out end, out reason)
+                    && reason.Contains("还差 " + (30 - written) + " 章"), "必须等整卷和最近五章都齐备");
+            }
+        }
+
+        static void Test16_OutlineOnlyChaptersDoNotQualify() {
+            var book = new Book();
+            AddWrittenChapters(book, 27);
+            for (int i = 0; i < 3; i++) book.Chapters.Add(new Chapter { Plan = "预排细纲" });
+            int start, end;
+            string reason;
+            Assert(!MemoryEngine.TryGetNextCompressibleVolume(book, out start, out end, out reason)
+                && reason.Contains("还差 3 章"), "预排细纲不能填满最近五章");
+            AddWrittenChapters(book, 30);
+            Assert(MemoryEngine.TryGetNextCompressibleVolume(book, out start, out end, out reason)
+                && start == 1 && end == 25 && reason == "", "首卷应精确覆盖第 1–25 章");
+            book.Chapters[3].Text = "";
+            book.Chapters[3].Summary = "";
+            Assert(!MemoryEngine.TryGetNextCompressibleVolume(book, out start, out end, out reason),
+                "已有定稿之间的空白章节也需补齐");
+        }
+
+        static void Test17_VolumeChecksSummariesAndPreservesLegacyRanges() {
+            string root = MakeTempDir("volume-coverage");
+            try {
+                var library = new Library(root);
+                var book = library.Add("卷级摘要测试", "");
+                AddWrittenChapters(book, 30);
+                for (int i = 0; i < 25; i++) book.Chapters[i].Summary = "";
+                int start, end;
+                string reason;
+                Assert(!MemoryEngine.TryGetNextCompressibleVolume(book, out start, out end, out reason)
+                    && reason.Contains("缺少章末摘要"), "完全无摘要时应拒绝调用压缩");
+                book.Chapters[0].Summary = "卷内首章已有摘要。";
+                Assert(MemoryEngine.TryGetNextCompressibleVolume(book, out start, out end, out reason)
+                    && reason.Contains("2、3"), "有部分摘要时应列出缺少摘要的章号");
+                AddWrittenChapters(book, 30);
+                var summary = new VolumeSummary { StartChapter = 1, EndChapter = 25, Title = "第一卷", Summary = "第一卷已确认总述。" };
+                MemoryEngine.CommitVolumeSummary(library, book, summary);
+                var saved = new Library(root).Books.Single();
+                Assert(saved.VolumeSummaries.Single().Summary == summary.Summary, "确认的卷摘要应写入书稿");
+                saved.Chapters.Add(new Chapter());
+                string prompt = MemoryEngine.Assemble(saved, 30, ActionKind.Write, "").Prompt;
+                Assert(prompt.Contains("第一卷已确认总述。") && !prompt.Contains("【第25章摘要】"),
+                    "第 31 章应读取首卷总述，且近期记忆不重复第 25 章");
+                for (int ch = 26; ch <= 30; ch++)
+                    Assert(prompt.Contains("【第" + ch + "章摘要】"), "第 31 章的近期记忆包含第 " + ch + " 章");
+                AddWrittenChapters(saved, 55);
+                Assert(MemoryEngine.TryGetNextCompressibleVolume(saved, out start, out end, out reason)
+                    && start == 26 && end == 50, "第二卷应为第 26–50 章");
+
+                book.VolumeSummaries.Clear();
+                book.VolumeSummaries.Add(new VolumeSummary { StartChapter = 1, EndChapter = 3, Summary = "旧部分卷摘要。" });
+                AddWrittenChapters(book, 33);
+                Assert(MemoryEngine.TryGetNextCompressibleVolume(book, out start, out end, out reason)
+                    && start == 4 && end == 28 && book.VolumeSummaries.Single().EndChapter == 3,
+                    "已有短卷仍可读，后续卷从原有结束章顺延");
+            } finally {
+                SafeDelete(root);
+            }
+        }
+
+        static void Test18_VolumeSaveFailureRollsBack() {
+            string root = MakeTempDir("volume-save-failure");
+            try {
+                var library = new Library(root);
+                var book = library.Add("卷摘要写入失败", "");
+                AddWrittenChapters(book, 55);
+                var first = new VolumeSummary { StartChapter = 1, EndChapter = 25, Summary = "第一卷确认摘要。" };
+                MemoryEngine.CommitVolumeSummary(library, book, first);
+                var invalid = new VolumeSummary { StartChapter = 25, EndChapter = 49, Summary = "与首卷重叠。" };
+                AssertThrows<InvalidOperationException>(() => MemoryEngine.CommitVolumeSummary(library, book, invalid),
+                    "重叠或不是下一卷的区间不得保存");
+                var blank = new VolumeSummary { StartChapter = 26, EndChapter = 50, Summary = " " };
+                AssertThrows<ArgumentException>(() => MemoryEngine.CommitVolumeSummary(library, book, blank), "空卷摘要不得保存");
+                string bookPath = Path.Combine(root, "books", book.Id + ".json");
+                var second = new VolumeSummary { StartChapter = 26, EndChapter = 50, Summary = "第二卷确认摘要。" };
+                using (var locked = new FileStream(bookPath, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                    AssertThrows<IOException>(() => MemoryEngine.CommitVolumeSummary(library, book, second), "写入失败应保留异常");
+                }
+                Assert(book.VolumeSummaries.Count == 1 && book.VolumeSummaries[0] == first, "失败时只移除刚尝试的新卷");
+                Assert(new Library(root).Books.Single().VolumeSummaries.Single().Summary == first.Summary,
+                    "失败后磁盘仍保留确认过的首卷");
+                MemoryEngine.CommitVolumeSummary(library, book, second);
+                Assert(new Library(root).Books.Single().VolumeSummaries.Count == 2, "解除文件锁后应可安全重试");
+            } finally {
+                SafeDelete(root);
+            }
+        }
+
+        static void Test19_RuntimeSummaryShowsEffectiveModels() {
+            string root = MakeTempDir("rt");
+            try {
+                var library = new Library(root);
+                var book = library.Add("模型状态", "");
+                var client = new DefaultModelClient(library, book);
+                Assert(client.FormatRuntimeSummary() == "执笔/逻辑：本机 Codex · 文风库：关", "默认应显示共用 Codex");
+                library.Prefs.Writer = new ModelProfile { Engine = "api", Model = "测试执笔模型", Endpoint = "https://writer.example/v1" };
+                Assert(client.FormatRuntimeSummary().Contains("执笔/逻辑：测试执笔模型"), "单模型 API 应显示共用模型");
+                library.Prefs.DualModelEnabled = true;
+                library.Prefs.Logic = new ModelProfile { Engine = "api", Model = "测试逻辑模型", Endpoint = "https://logic.example/v1" };
+                Assert(client.FormatRuntimeSummary().Contains("执笔：测试执笔模型 · 逻辑：测试逻辑模型"), "双模型应分别显示");
+
+                book.LocalModel = "base";
+                Assert(client.FormatRuntimeSummary().Contains("执笔：本地基础模型 · 逻辑：测试逻辑模型"), "双模型下本地基础模型只负责执笔");
+                var trainer = new Training(root, book);
+                trainer.Record(new[] { new StyleExample { Source = "试验", Text = "沈舟把旧信收进口袋，沿木桥走到码头，再回来核对门牌号码。" } });
+                string id = "abcd";
+                string dir = Path.Combine(trainer.Root, "books", book.Id, "versions", id);
+                Directory.CreateDirectory(dir);
+                File.WriteAllBytes(Path.Combine(dir, "adapter_model.safetensors"), new byte[] { 0 });
+                Library.Write(Path.Combine(dir, "version.json"), Library.Json().Serialize(new TrainingVersion { Id = id, Name = "测试 V1" }));
+                book.LocalModel = id;
+                book.UseStyleExamples = true;
+                book.Quality.EnableLogicAudit = false;
+                Assert(client.FormatRuntimeSummary().Contains("执笔：本地 LoRA（测试 V1） · 逻辑：测试逻辑模型 · 文风库：开（1） · 逻辑审查：关"),
+                    "本地模型、文风样本数与逻辑审查应独立显示");
+                library.Prefs.DualModelEnabled = false;
+                Assert(client.FormatRuntimeSummary().Contains("执笔/逻辑：本地 LoRA（测试 V1）"), "单模型时本地版本用于两种任务");
+                book.LocalModel = "不存在的版本";
+                Assert(client.FormatRuntimeSummary().Contains("版本已缺失"), "模型文件被移走时主界面仍可展示状态");
+            } finally {
+                SafeDelete(root);
+            }
+        }
+
+        static void Test20_WordCountRangeBoundaries() {
+            var config = new QualityConfig();
+            Assert(QualityChecker.ClassifyWordCount(1949, config) == WordCountState.BelowMin, "下限前一字");
+            Assert(QualityChecker.ClassifyWordCount(1950, config) == WordCountState.InRange, "下限计入达标");
+            Assert(QualityChecker.ClassifyWordCount(2050, config) == WordCountState.InRange, "上限计入达标");
+            Assert(QualityChecker.ClassifyWordCount(2051, config) == WordCountState.AboveMax, "上限后一字");
+            config.MinWords = config.MaxWords = 100;
+            Assert(QualityChecker.ClassifyWordCount(99, config) == WordCountState.BelowMin
+                && QualityChecker.ClassifyWordCount(100, config) == WordCountState.InRange
+                && QualityChecker.ClassifyWordCount(101, config) == WordCountState.AboveMax, "按书配置的等值区间也应生效");
+        }
+
         public static int Main(string[] args) {
             Console.OutputEncoding = Encoding.UTF8;
-            Console.WriteLine("=== NovelForge Desktop 0.4.0 自动化回归测试（14 项） ===");
+            Console.WriteLine("=== NovelForge Desktop 0.4.1 自动化回归测试（20 项） ===");
             RunTest("Test01_Legacy031MigrationAndDpapi", Test01_Legacy031MigrationAndDpapi);
             RunTest("Test02_DualModelRoutingAndSameOriginKeyIsolation", Test02_DualModelRoutingAndSameOriginKeyIsolation);
             RunTest("Test03_Chapter10ForeshadowRecalledAtChapter100", Test03_Chapter10ForeshadowRecalledAtChapter100);
@@ -744,6 +896,12 @@ namespace NovelForge.Tests {
             RunTest("Test12_ManualLedgerEditPreventsStaleChapterUndoOverwrite", Test12_ManualLedgerEditPreventsStaleChapterUndoOverwrite);
             RunTest("Test13_FailedContinuationKeepsAppendMode", Test13_FailedContinuationKeepsAppendMode);
             RunTest("Test14_InvalidLedgerResultsCannotBeApplied", Test14_InvalidLedgerResultsCannotBeApplied);
+            RunTest("Test15_VolumeRequiresThirtyWrittenChapters", Test15_VolumeRequiresThirtyWrittenChapters);
+            RunTest("Test16_OutlineOnlyChaptersDoNotQualify", Test16_OutlineOnlyChaptersDoNotQualify);
+            RunTest("Test17_VolumeChecksSummariesAndPreservesLegacyRanges", Test17_VolumeChecksSummariesAndPreservesLegacyRanges);
+            RunTest("Test18_VolumeSaveFailureRollsBack", Test18_VolumeSaveFailureRollsBack);
+            RunTest("Test19_RuntimeSummaryShowsEffectiveModels", Test19_RuntimeSummaryShowsEffectiveModels);
+            RunTest("Test20_WordCountRangeBoundaries", Test20_WordCountRangeBoundaries);
             Console.WriteLine("结果汇总：通过 " + passed + " 项，失败 " + failed + " 项。");
             return failed == 0 ? 0 : 1;
         }

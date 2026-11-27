@@ -10,6 +10,12 @@ namespace NovelForge {
         Continuation
     }
 
+    public enum WordCountState {
+        BelowMin,
+        InRange,
+        AboveMax
+    }
+
     public class QualityConfig {
         public int MinWords { get; set; }
         public int MaxWords { get; set; }
@@ -208,6 +214,12 @@ namespace NovelForge {
             return count;
         }
 
+        public static WordCountState ClassifyWordCount(int count, QualityConfig config) {
+            if (count < config.MinWords) return WordCountState.BelowMin;
+            if (count > config.MaxWords) return WordCountState.AboveMax;
+            return WordCountState.InRange;
+        }
+
         // 写前细纲与要求预检：在调用执笔模型之前拦下明确的已耗尽道具误用
         public static QualityReport CheckPreWrite(Book book, int chapterIndex, string wish, QualityMode mode) {
             book.EnsureDefaults();
@@ -249,7 +261,8 @@ namespace NovelForge {
 
             // 1. 字数校验：严格区分整章验收与短段续写
             if (mode == QualityMode.FullChapter) {
-                if (wordCount < cfg.MinWords) {
+                WordCountState countState = ClassifyWordCount(wordCount, cfg);
+                if (countState == WordCountState.BelowMin) {
                     int diff = cfg.MinWords - wordCount;
                     report.Issues.Add(new QualityIssue {
                         Severity = "hard",
@@ -257,7 +270,7 @@ namespace NovelForge {
                         Detail = "正文仅 " + wordCount + " 字，低于本书下限 " + cfg.MinWords + " 字（少 " + diff + " 字）。",
                         FixHint = "请用具体动作、对话和环境细节充实场景，将正文扩写至 " + cfg.MinWords + "–" + cfg.MaxWords + " 字（含标点）。"
                     });
-                } else if (wordCount > cfg.MaxWords) {
+                } else if (countState == WordCountState.AboveMax) {
                     int diff = wordCount - cfg.MaxWords;
                     report.Issues.Add(new QualityIssue {
                         Severity = "hard",

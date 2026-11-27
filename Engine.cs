@@ -29,31 +29,57 @@ namespace NovelForge {
             this.book = book;
         }
 
-        public string Describe(ModelRole role) {
-            if (role == ModelRole.Writer && book != null && !string.IsNullOrEmpty(book.LocalModel)) {
-                return "执笔·本地LoRA模型";
-            }
-            if (role == ModelRole.Logic && !library.Prefs.DualModelEnabled && book != null && !string.IsNullOrEmpty(book.LocalModel)) {
-                return "逻辑·本地LoRA模型";
-            }
+        bool UsesLocalModel(ModelRole role) {
+            return book != null && !string.IsNullOrEmpty(book.LocalModel)
+                && (role == ModelRole.Writer || !library.Prefs.DualModelEnabled);
+        }
+
+        string ConfiguredModelName(ModelRole role) {
             ModelProfile profile = library.Prefs.ResolveProfile(role);
+            if (profile.Engine != "api") return "本机 Codex";
+            return string.IsNullOrWhiteSpace(profile.Model) ? "兼容接口" : profile.Model;
+        }
+
+        public string Describe(ModelRole role) {
+            if (UsesLocalModel(role)) {
+                string local = book.LocalModel == "base" ? "本地基础模型" : "本地 LoRA";
+                return (role == ModelRole.Writer ? "执笔·" : "逻辑·") + local;
+            }
             string roleTag = library.Prefs.DualModelEnabled
                 ? (role == ModelRole.Logic ? "逻辑大脑·" : "正文执笔·")
                 : "";
-            string name = profile.Engine == "api"
-                ? (string.IsNullOrWhiteSpace(profile.Model) ? "兼容接口" : profile.Model)
-                : "本机 Codex";
-            return roleTag + name;
+            return roleTag + ConfiguredModelName(role);
+        }
+
+        public string FormatRuntimeSummary() {
+            bool localWriter = UsesLocalModel(ModelRole.Writer);
+            bool localAdapter = localWriter && book.LocalModel != "base";
+            bool useExamples = book != null && book.UseStyleExamples;
+            string localName = localAdapter ? "本地 LoRA（版本已缺失）" : "本地基础模型";
+            string examples = useExamples ? "开（样本不可读）" : "关";
+            if (localAdapter || useExamples) {
+                try {
+                    var trainer = new Training(library.Root, book);
+                    if (useExamples) examples = "开（" + trainer.Examples.Count + "）";
+                    if (localAdapter) {
+                        var version = trainer.Versions().FirstOrDefault(v => v != null && v.Id == book.LocalModel);
+                        if (version != null) localName = "本地 LoRA（" + version.Name + "）";
+                    }
+                } catch (Exception ex) {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException
+                        || ex is InvalidOperationException || ex is System.Security.SecurityException)) throw;
+                }
+            }
+            string writer = localWriter ? localName : ConfiguredModelName(ModelRole.Writer);
+            string models = library.Prefs.DualModelEnabled
+                ? "执笔：" + writer + " · 逻辑：" + ConfiguredModelName(ModelRole.Logic)
+                : "执笔/逻辑：" + writer;
+            string audit = book != null && book.Quality != null && !book.Quality.EnableLogicAudit ? " · 逻辑审查：关" : "";
+            return models + " · 文风库：" + examples + audit;
         }
 
         public async Task<string> GenerateAsync(ModelRole role, string prompt, int maxTokens, IProgress<string> progress, CancellationToken token) {
-            bool useLocal = false;
-            if (book != null && !string.IsNullOrEmpty(book.LocalModel)) {
-                if (role == ModelRole.Writer || !library.Prefs.DualModelEnabled) {
-                    useLocal = true;
-                }
-            }
-            if (useLocal) {
+            if (UsesLocalModel(role)) {
                 var trainer = new Training(library.Root, book);
                 return (await trainer.Generate(book.LocalModel, prompt, false, maxTokens, progress, token)).Text;
             }
