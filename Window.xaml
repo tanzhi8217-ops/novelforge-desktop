@@ -1,0 +1,66 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="网文工坊 · 小说写作" Width="1100" Height="750" MinWidth="800" MinHeight="585" WindowStartupLocation="CenterScreen"
+ FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="14" Background="#FBFAF6" Foreground="#243B34" UseLayoutRounding="True">
+ <Window.Resources>
+  <Style TargetType="Button"><Setter Property="Padding" Value="14,7"/><Setter Property="Margin" Value="3,1"/><Setter Property="Background" Value="#F2F2EA"/><Setter Property="Foreground" Value="#244639"/><Setter Property="BorderBrush" Value="#D5DAD0"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Frame" Background="{TemplateBinding Background}" CornerRadius="5" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Opacity" Value=".82"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".46"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="#BC7B38"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="#245744"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#245744"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+  <Style TargetType="TextBox"><Setter Property="Padding" Value="9,7"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="BorderBrush" Value="#CDD5CA"/><Setter Property="Background" Value="#FFFEFA"/><Setter Property="Foreground" Value="#20392F"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="SelectionBrush" Value="#9CC4AF"/></Style>
+  <Style x:Key="Notes" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"><Setter Property="AcceptsReturn" Value="True"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="VerticalContentAlignment" Value="Top"/><Setter Property="VerticalScrollBarVisibility" Value="Auto"/><Setter Property="Margin" Value="0,5,0,13"/><Setter Property="MinHeight" Value="63"/></Style>
+  <Style TargetType="TabItem"><Setter Property="Padding" Value="14,10"/><Setter Property="Foreground" Value="#53675B"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem"><Border x:Name="Mark" Padding="{TemplateBinding Padding}" BorderThickness="0,0,0,2" BorderBrush="Transparent"><ContentPresenter ContentSource="Header"/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Mark" Property="BorderBrush" Value="#245744"/><Setter Property="Foreground" Value="#174332"/><Setter Property="FontWeight" Value="Bold"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Mark" Property="Background" Value="#E6EDE4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+ </Window.Resources>
+ <DockPanel>
+  <Border DockPanel.Dock="Top" Background="#193E31" Padding="22,12">
+   <DockPanel><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button x:Name="TrainingButton" Content="文风与训练" Background="#E2EBD7" FontWeight="Bold"/><Button x:Name="ModelButton" Content="模型设置"/><Button x:Name="ExportButton" Content="导出全书 TXT"/></StackPanel>
+    <TextBlock Text="网文工坊" Foreground="#FBF8ED" FontWeight="Bold" FontSize="23" VerticalAlignment="Center"/></DockPanel>
+  </Border>
+  <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="#D4D9CE" Background="#F0F2EA" Padding="15,5">
+   <DockPanel><TextBlock x:Name="Count" DockPanel.Dock="Right" FontSize="12" Foreground="#486151"/><TextBlock x:Name="Status" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="#486151"/></DockPanel>
+  </Border>
+  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="205"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <Border x:Name="Side" Background="#ECEFE6" BorderBrush="#D3DBCE" BorderThickness="0,0,1,0" Padding="14,20">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Top">
+      <DockPanel Margin="0,0,0,6"><Button x:Name="NewBook" DockPanel.Dock="Right" Content="新建小说" Padding="8,4" FontSize="12"/><TextBlock Text="我的书架" FontWeight="Bold" VerticalAlignment="Center"/></DockPanel>
+      <ComboBox x:Name="Books" Padding="5,5" MaxDropDownHeight="280"/>
+      <DockPanel Margin="0,26,0,8"><Button x:Name="NewChapter" DockPanel.Dock="Right" Content="＋ 新章" Padding="8,4" FontSize="12"/><TextBlock Text="章节目录" FontWeight="Bold" VerticalAlignment="Center"/></DockPanel>
+     </StackPanel>
+     <ListBox x:Name="Chapters" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Padding" Value="7,9"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListBox.ItemContainerStyle>
+     </ListBox>
+    </DockPanel></Border>
+   <Grid Grid.Column="1" Margin="22,13,22,12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <DockPanel x:Name="Heading" Margin="0,2,0,5"><TextBlock x:Name="ChapterNo" FontSize="13" Foreground="#577262" VerticalAlignment="Center" Margin="0,0,12,0"/><TextBox x:Name="ChapterTitle" FontSize="23" FontWeight="Bold" ToolTip="编辑章名" BorderThickness="0,0,0,1" Background="Transparent" Padding="2,5"/></DockPanel>
+    <TabControl x:Name="Tabs" Grid.Row="1" Background="#FFFEFA" BorderBrush="#D6DCD1" Padding="0">
+     <TabItem Header="正文"><Grid>
+      <TextBox x:Name="Manuscript" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" BorderThickness="0" Padding="20,16" FontFamily="Microsoft YaHei UI" FontSize="17" TextBlock.LineHeight="30"/>
+      <TextBlock x:Name="Hint" IsHitTestVisible="False" Margin="21,18" VerticalAlignment="Top" Foreground="#768477" TextWrapping="Wrap" Text="从第一句话写起，或在下方输入你的想法，点击「AI 写本章」。"/>
+     </Grid></TabItem>
+     <TabItem Header="本章资料"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18">
+      <DockPanel><Button x:Name="MakePlan" DockPanel.Dock="Right" Content="AI 拟细纲"/><TextBlock Text="本章细纲" VerticalAlignment="Center" FontWeight="Bold"/></DockPanel>
+      <TextBox x:Name="Plan" Style="{StaticResource Notes}" Height="140"/>
+      <DockPanel><Button x:Name="MakeSummary" DockPanel.Dock="Right" Content="从正文提取摘要"/><TextBlock Text="章末摘要" VerticalAlignment="Center" FontWeight="Bold"/></DockPanel>
+      <TextBox x:Name="Summary" Style="{StaticResource Notes}" Height="95"/>
+     </StackPanel></ScrollViewer></TabItem>
+     <TabItem Header="全书设定"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18">
+      <TextBlock Text="书名" FontWeight="Bold"/><TextBox x:Name="BookTitle" Margin="0,5,0,12"/>
+      <TextBlock Text="故事创意与写作约定" FontWeight="Bold"/><TextBox x:Name="Premise" Style="{StaticResource Notes}" MinHeight="75"/>
+      <DockPanel><Button x:Name="MakeOutline" DockPanel.Dock="Right" Content="AI 拟全书大纲"/><TextBlock Text="全书大纲" VerticalAlignment="Center" FontWeight="Bold"/></DockPanel>
+      <TextBox x:Name="Outline" Style="{StaticResource Notes}" MinHeight="105"/>
+      <TextBlock Text="人物与关系" FontWeight="Bold"/><TextBox x:Name="Cast" Style="{StaticResource Notes}"/>
+      <TextBlock Text="世界与规则" FontWeight="Bold"/><TextBox x:Name="World" Style="{StaticResource Notes}"/>
+      <TextBlock Text="伏笔与回收" FontWeight="Bold"/><TextBox x:Name="Threads" Style="{StaticResource Notes}"/>
+     </StackPanel></ScrollViewer></TabItem>
+    </TabControl>
+    <StackPanel Grid.Row="2" Margin="0,10,0,0">
+     <TextBlock Text="这一次想怎么写？" FontWeight="SemiBold" Margin="0,0,0,5"/>
+     <Grid><TextBox x:Name="Wish" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="63"/><TextBlock x:Name="WishHint" IsHitTestVisible="False" Foreground="#758174" Margin="10,8" TextTrimming="CharacterEllipsis" Text="例如：写 1500 字。从妹妹寄来一张没有地址的明信片写起。"/></Grid>
+     <DockPanel Margin="0,7,0,0"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button x:Name="Cancel" Content="停止生成" Visibility="Collapsed"/><Button x:Name="Continue" Content="接着正文续写"/><Button x:Name="Write" Style="{StaticResource Primary}" Content="AI 写本章"/></StackPanel>
+      <Button x:Name="UndoAI" HorizontalAlignment="Left" Content="撤回上次写入" Padding="8,3" FontSize="12" ToolTip="恢复本章上次采纳 AI 正文之前的版本"/>
+     </DockPanel>
+    </StackPanel>
+   </Grid>
+  </Grid>
+ </DockPanel>
+</Window>
