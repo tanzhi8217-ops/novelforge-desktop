@@ -29,9 +29,8 @@ try {
 } finally { $ico.Dispose(); $stream.Dispose(); $pen.Dispose(); $g.Dispose(); $png.Dispose() }
 $libs = @('System.dll','System.Core.dll','System.Xaml.dll','System.Web.Extensions.dll','System.Security.dll','System.Net.Http.dll','WPF/WindowsBase.dll','WPF/PresentationCore.dll','WPF/PresentationFramework.dll')
 $refs = @($libs | ForEach-Object {'/reference:' + (Join-Path $fx $_)})
-$files = @('Book.cs','Engine.cs','Dialogs.cs','Studio.cs','Training.cs','TrainingDialog.cs','Planning.cs','ProjectBoard.cs','Theme.cs','Version.cs') | ForEach-Object {Join-Path $PSScriptRoot $_}
+$files = @('Book.cs','Ledger.cs','Quality.cs','Memory.cs','Engine.cs','Pipeline.cs','Dialogs.cs','LedgerDialog.cs','Studio.cs','Training.cs','TrainingDialog.cs','Planning.cs','ProjectBoard.cs','Theme.cs','Version.cs') | ForEach-Object {Join-Path $PSScriptRoot $_}
 $exe = Join-Path $OutputDir '网文工坊.exe'
 & (Join-Path $fx 'csc.exe') /nologo /utf8output /codepage:65001 /target:winexe /platform:anycpu /optimize+ "/out:$exe" "/win32icon:$iconPath" "/resource:$(Join-Path $PSScriptRoot 'Window.xaml'),Window.xaml" "/resource:$(Join-Path $PSScriptRoot 'DarkTheme.xaml'),DarkTheme.xaml" "/resource:$(Join-Path $PSScriptRoot 'trainer.py'),trainer.py" @refs @files
 if ($LASTEXITCODE -ne 0) {throw 'C# 编译失败'}
 Write-Output $exe
-

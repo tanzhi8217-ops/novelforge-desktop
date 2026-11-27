@@ -3,7 +3,7 @@
  FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="14" Background="{DynamicResource AppBackground}" Foreground="{DynamicResource TextBrush}" UseLayoutRounding="True">
  <DockPanel>
   <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBackground}" Padding="22,12">
-   <DockPanel><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button x:Name="ProjectButton" Content="创作导航" Style="{DynamicResource Primary}"/><Button x:Name="TrainingButton" Content="文风与训练"/><Button x:Name="ModelButton" Content="模型设置"/><Button x:Name="ExportButton" Content="导出全书 TXT"/></StackPanel>
+   <DockPanel><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button x:Name="ProjectButton" Content="创作导航" Style="{DynamicResource Primary}"/><Button x:Name="LedgerButton" Content="账本与质检"/><Button x:Name="TrainingButton" Content="文风与训练"/><Button x:Name="ModelButton" Content="模型设置"/><Button x:Name="ExportButton" Content="导出全书 TXT"/></StackPanel>
     <TextBlock Text="网文工坊" Foreground="{DynamicResource TextBrush}" FontWeight="Bold" FontSize="23" VerticalAlignment="Center"/></DockPanel>
   </Border>
   <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBackground}" Padding="15,5">
@@ -28,6 +28,9 @@
       <TextBlock x:Name="Hint" IsHitTestVisible="False" Margin="21,18" VerticalAlignment="Top" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Text="从第一句话写起，或在下方输入你的想法，点击「AI 写本章」。"/>
      </Grid></TabItem>
      <TabItem Header="本章资料"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18">
+      <Border x:Name="FailedDraftBar" Visibility="Collapsed" Background="{DynamicResource ControlBackground}" BorderBrush="{DynamicResource FocusBrush}" BorderThickness="1" CornerRadius="5" Padding="10,8" Margin="0,0,0,12">
+       <DockPanel><Button x:Name="OpenFailedDraft" DockPanel.Dock="Right" Content="审阅保留的失败草稿" Padding="10,4" FontSize="12"/><TextBlock x:Name="FailedDraftInfo" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" Foreground="{DynamicResource FocusBrush}" Text="本章有未通过硬质检的保留草稿，原正文与账本未被覆盖。"/></DockPanel>
+      </Border>
       <DockPanel><Button x:Name="MakePlan" DockPanel.Dock="Right" Content="AI 拟细纲"/><TextBlock Text="本章细纲" VerticalAlignment="Center" FontWeight="Bold"/></DockPanel>
       <TextBox x:Name="Plan" Style="{DynamicResource Notes}" Height="140"/>
       <DockPanel><Button x:Name="MakeSummary" DockPanel.Dock="Right" Content="从正文提取摘要"/><TextBlock Text="章末摘要" VerticalAlignment="Center" FontWeight="Bold"/></DockPanel>
@@ -47,9 +50,9 @@
     </TabControl>
     <StackPanel Grid.Row="2" Margin="0,10,0,0">
      <TextBlock Text="这一次想怎么写？" FontWeight="SemiBold" Margin="0,0,0,5"/>
-     <Grid><TextBox x:Name="Wish" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="63"/><TextBlock x:Name="WishHint" IsHitTestVisible="False" Foreground="{DynamicResource MutedBrush}" Margin="10,8" TextTrimming="CharacterEllipsis" Text="例如：写 1500 字。从妹妹寄来一张没有地址的明信片写起。"/></Grid>
+     <Grid><TextBox x:Name="Wish" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="63"/><TextBlock x:Name="WishHint" IsHitTestVisible="False" Foreground="{DynamicResource MutedBrush}" Margin="10,8" TextTrimming="CharacterEllipsis" Text="例如：写 2000 字。按本章细纲推进，严禁水字数。"/></Grid>
      <DockPanel Margin="0,7,0,0"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button x:Name="Cancel" Content="停止生成" Visibility="Collapsed"/><Button x:Name="Continue" Content="接着正文续写"/><Button x:Name="Write" Style="{DynamicResource Primary}" Content="AI 写本章"/></StackPanel>
-      <Button x:Name="UndoAI" HorizontalAlignment="Left" Content="撤回上次写入" Padding="8,3" FontSize="12" ToolTip="恢复本章上次采纳 AI 正文之前的版本"/>
+      <Button x:Name="UndoAI" HorizontalAlignment="Left" Content="撤回上次写入" Padding="8,3" FontSize="12" ToolTip="恢复本章上次采纳 AI 正文与账本之前的版本"/>
      </DockPanel>
     </StackPanel>
    </Grid>
