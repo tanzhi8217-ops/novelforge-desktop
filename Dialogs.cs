@@ -5,18 +5,21 @@ using System.Windows.Media;
 
 namespace NovelForge {
     public static class Dialogs {
-        static Brush Color(string hex) { return (Brush)new BrushConverter().ConvertFromString(hex); }
         internal static Window Frame(Window parent,string title,int width,int height,out DockPanel root,out StackPanel buttons) {
             var win=new Window {Title=title,Owner=parent,WindowStartupLocation=WindowStartupLocation.CenterOwner,
                 Width=width,Height=height,MinWidth=Math.Min(width,430),MinHeight=Math.Min(height,300),ShowInTaskbar=false,
-                FontFamily=new FontFamily("Microsoft YaHei UI"),FontSize=14,Background=Color("#FBFAF6"),Foreground=Color("#233F33")};
+                FontFamily=new FontFamily("Microsoft YaHei UI"),FontSize=14,UseLayoutRounding=true};
+            Theme.Apply(win);
             root=new DockPanel {Margin=new Thickness(20)}; win.Content=root;
             buttons=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,14,0,0)};
             DockPanel.SetDock(buttons,Dock.Bottom);root.Children.Add(buttons);
             return win;
         }
-        internal static Button Button(string text,bool ok) { return new Button {Content=text,Padding=new Thickness(16,8,16,8),Margin=new Thickness(4,0,0,0),
-            Background=Color(ok?"#245744":"#E9EEE6"),Foreground=ok?Brushes.White:Color("#244639"),BorderThickness=new Thickness(0)}; }
+        internal static Button Button(string text,bool ok) {
+            var button=new Button {Content=text,Padding=new Thickness(16,8,16,8),Margin=new Thickness(4,0,0,0)};
+            if(ok)button.SetResourceReference(FrameworkElement.StyleProperty,"Primary");
+            return button;
+        }
         internal static TextBlock Label(string text) {return new TextBlock {Text=text,Margin=new Thickness(0,8,0,4),TextWrapping=TextWrapping.Wrap};}
         internal static TextBox Input(string value,bool multi) { return new TextBox {Text=value??"",AcceptsReturn=multi,TextWrapping=multi?TextWrapping.Wrap:TextWrapping.NoWrap,
             Padding=new Thickness(8),VerticalScrollBarVisibility=multi?ScrollBarVisibility.Auto:ScrollBarVisibility.Hidden,MinHeight=multi?95:29}; }

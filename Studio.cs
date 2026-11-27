@@ -30,7 +30,9 @@ namespace NovelForge {
         void Error(Exception ex) {MessageBox.Show(Window,ex.Message,"网文工坊",MessageBoxButton.OK,MessageBoxImage.Warning);}
         public Studio(Library lib) {
             library=lib;
+            Theme.EnsureResources();
             using(var x=Assembly.GetExecutingAssembly().GetManifestResourceStream("Window.xaml")) Window=(Window)XamlReader.Load(x);
+            Theme.Apply(Window);
             if(lib.Books.Count==0) lib.Add("我的第一本小说","");
             book=lib.Books.FirstOrDefault(b=>b.Id==lib.Prefs.CurrentId)??lib.Books[0];
             index=Math.Max(0,Math.Min(book.Current,book.Chapters.Count-1));

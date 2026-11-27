@@ -1,7 +1,6 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -37,7 +36,7 @@ namespace NovelForge {
             var heading=new TextBlock {Text=book.Title,FontSize=24,FontWeight=FontWeights.Bold,Margin=new Thickness(0,0,0,12),
                 TextTrimming=TextTrimming.CharacterEllipsis};
             DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);
-            status.Foreground=(Brush)new BrushConverter().ConvertFromString("#426657");
+            status.Foreground=Theme.Brush("MutedBrush");
             DockPanel.SetDock(status,Dock.Bottom);root.Children.Add(status);root.Children.Add(tabs);
             stop=Dialogs.Button("停止生成",false);stop.Visibility=Visibility.Collapsed;buttons.Children.Add(stop);
             close=Dialogs.Button("保存并关闭",false);buttons.Children.Add(close);
@@ -78,7 +77,7 @@ namespace NovelForge {
             planCount=Field(chapter,"本批章数（1–6）","3",0);planCount.MaxLength=1;
             focus=Field(chapter,"这批章节特别要写什么（可留空）","",0);
             var genBatch=AddButton(chapter,"AI 拟本批细纲",true);
-            batchDraft=Field(chapter,"审阅本批细纲","",190);
+            batchDraft=Field(chapter,"审阅本批细纲","",165);
             batchDraft.ToolTip="也可粘贴自己写的细纲。每章以「## 第1章 章名」格式开头，编号按当前范围连续排列。";
             var accept=AddButton(chapter,"采纳并创建章节",true);
             chapter.Children.Add(Dialogs.Label("采纳前可以改标题和内容。已有正文或细纲的章节会保留。"));
