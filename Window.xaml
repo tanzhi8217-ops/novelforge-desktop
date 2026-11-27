@@ -12,7 +12,7 @@
  </Window.Resources>
  <DockPanel>
   <Border DockPanel.Dock="Top" Background="#193E31" Padding="22,12">
-   <DockPanel><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button x:Name="TrainingButton" Content="文风与训练" Background="#E2EBD7" FontWeight="Bold"/><Button x:Name="ModelButton" Content="模型设置"/><Button x:Name="ExportButton" Content="导出全书 TXT"/></StackPanel>
+   <DockPanel><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button x:Name="ProjectButton" Content="创作导航" Background="#F8EACC" FontWeight="Bold"/><Button x:Name="TrainingButton" Content="文风与训练" Background="#E2EBD7"/><Button x:Name="ModelButton" Content="模型设置"/><Button x:Name="ExportButton" Content="导出全书 TXT"/></StackPanel>
     <TextBlock Text="网文工坊" Foreground="#FBF8ED" FontWeight="Bold" FontSize="23" VerticalAlignment="Center"/></DockPanel>
   </Border>
   <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="#D4D9CE" Background="#F0F2EA" Padding="15,5">
@@ -42,6 +42,8 @@
       <TextBox x:Name="Plan" Style="{StaticResource Notes}" Height="140"/>
       <DockPanel><Button x:Name="MakeSummary" DockPanel.Dock="Right" Content="从正文提取摘要"/><TextBlock Text="章末摘要" VerticalAlignment="Center" FontWeight="Bold"/></DockPanel>
       <TextBox x:Name="Summary" Style="{StaticResource Notes}" Height="95"/>
+      <DockPanel><Button x:Name="CheckChapter" DockPanel.Dock="Right" Content="AI 检查前后矛盾"/><TextBlock Text="连续性检查" VerticalAlignment="Center" FontWeight="Bold"/></DockPanel>
+      <TextBox x:Name="Review" Style="{StaticResource Notes}" Height="120" ToolTip="此处是待核对的建议，可以编辑。已确认的事实可存进章末摘要或全书时间线。"/>
      </StackPanel></ScrollViewer></TabItem>
      <TabItem Header="全书设定"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18">
       <TextBlock Text="书名" FontWeight="Bold"/><TextBox x:Name="BookTitle" Margin="0,5,0,12"/>

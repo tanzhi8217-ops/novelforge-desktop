@@ -20,7 +20,7 @@ namespace NovelForge {
         bool loading,changed,closing;
         CancellationTokenSource job;
         readonly DispatcherTimer saveTimer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(800)};
-        static readonly string[] Fields={"ChapterTitle","Manuscript","Plan","Summary","BookTitle","Premise","Outline","Cast","World","Threads"};
+        static readonly string[] Fields={"ChapterTitle","Manuscript","Plan","Summary","Review","BookTitle","Premise","Outline","Cast","World","Threads"};
         T Get<T>(string id) where T:FrameworkElement {return (T)Window.FindName(id);}
         TextBox Field(string id) {return Get<TextBox>(id);}
         string Value(string id) {return Field(id).Text;}
@@ -42,11 +42,12 @@ namespace NovelForge {
             Field("ChapterTitle").LostKeyboardFocus+=(s,e)=>{if(!loading) RefreshLists();};
             saveTimer.Tick+=(s,e)=>{saveTimer.Stop();try {Save();} catch(Exception ex){Status("保存失败："+ex.Message);} };
             On("NewBook",AddBook);On("NewChapter",AddChapter);On("ExportButton",Export);
+            On("ProjectButton",OpenProject);
             On("ModelButton",()=>{if(Dialogs.Settings(Window,lib.Prefs)){lib.SavePrefs();Status("模型设置已保存");}});
             On("TrainingButton",()=>{Save();TrainingDialog.Show(Window,lib,book,index,Value("Wish"));Status(book.UseStyleExamples?"文风库已启用 · 设置已保存":"训练设置已保存");});
             On("UndoAI",Undo);On("Cancel",()=>{if(job!=null)job.Cancel();});
             BindAI("Write",ActionKind.Write);BindAI("Continue",ActionKind.Continue);BindAI("MakeOutline",ActionKind.Outline);
-            BindAI("MakePlan",ActionKind.Plan);BindAI("MakeSummary",ActionKind.Summary);
+            BindAI("MakePlan",ActionKind.Plan);BindAI("MakeSummary",ActionKind.Summary);BindAI("CheckChapter",ActionKind.Check);
             Window.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.S && Keyboard.Modifiers==ModifierKeys.Control){try{Save();}catch(Exception ex){Error(ex);}e.Handled=true;}};
             Window.Closing+=(s,e)=>{try{Save();closing=true;saveTimer.Stop();if(job!=null) job.Cancel();}catch(Exception ex){e.Cancel=true;Error(ex);}};
             LoadSelection();Status("书稿已打开 · 自动保存");
@@ -55,6 +56,7 @@ namespace NovelForge {
         void Capture() {
             var c=book.Chapters[index];
             c.Title=Value("ChapterTitle");c.Text=Value("Manuscript");c.Plan=Value("Plan");c.Summary=Value("Summary");
+            c.Review=Value("Review");
             book.Title=Value("BookTitle");book.Premise=Value("Premise");book.Outline=Value("Outline");
             book.Cast=Value("Cast");book.World=Value("World");book.Threads=Value("Threads");book.Current=index;
         }
@@ -87,6 +89,7 @@ namespace NovelForge {
             try {
                 var c=book.Chapters[index];
                 Put("ChapterTitle",c.Title);Put("Manuscript",c.Text);Put("Plan",c.Plan);Put("Summary",c.Summary);
+                Put("Review",c.Review);
                 Put("BookTitle",book.Title);Put("Premise",book.Premise);Put("Outline",book.Outline);Put("Cast",book.Cast);Put("World",book.World);Put("Threads",book.Threads);
                 foreach(string id in Fields) {Field(id).IsUndoEnabled=false;Field(id).IsUndoEnabled=true;}
                 Get<TextBlock>("ChapterNo").Text="第 "+(index+1)+" 章";changed=false;
@@ -112,6 +115,15 @@ namespace NovelForge {
         }
         void AddBook() {
             string title,idea;if(!Dialogs.NewBook(Window,out title,out idea))return;Save();SelectBook(library.Add(title,idea));
+            OpenProject();
+        }
+        void OpenProject() {
+            Save();
+            int? next=ProjectBoard.Show(Window,library,book,index,GenerateRequest);
+            if(next.HasValue)index=next.Value;
+            LoadSelection();
+            if(next.HasValue)Get<TabControl>("Tabs").SelectedIndex=0;
+            Status("创作资料已保存");
         }
         void AddChapter() {
             Save();book.Chapters.Add(new Chapter {Title="新章"});book.Current=book.Chapters.Count-1;
@@ -130,17 +142,22 @@ namespace NovelForge {
             if(dialog.ShowDialog(Window)==true){Library.Write(dialog.FileName,Library.Export(book));Status("已导出全书");}
         }
         void SetBusy(bool busy) {
-            string[] controls={"Side","Heading","Tabs","Wish","Continue","Write","TrainingButton","ModelButton","ExportButton"};
+            string[] controls={"Side","Heading","Tabs","Wish","Continue","Write","TrainingButton","ProjectButton","ModelButton","ExportButton"};
             foreach(string id in controls)Get<FrameworkElement>(id).IsEnabled=!busy;
             Get<Button>("UndoAI").IsEnabled=!busy&&book.Chapters[index].Previous!=null;
             Get<Button>("Cancel").Visibility=busy?Visibility.Visible:Visibility.Collapsed;
+        }
+        async Task<string> GenerateRequest(string prompt,int maxTokens,IProgress<string> progress,CancellationToken token) {
+            if(string.IsNullOrEmpty(book.LocalModel))return await Engine.Generate(library.Prefs,prompt,token);
+            var trainer=new Training(library.Root,book);
+            return (await trainer.Generate(book.LocalModel,prompt,false,maxTokens,progress,token)).Text;
         }
         async Task Generate(ActionKind kind) {
             if(job!=null)return;
             try {
                 Save();
-                if((kind==ActionKind.Continue||kind==ActionKind.Summary)&&string.IsNullOrWhiteSpace(book.Chapters[index].Text)){
-                    Status("先写入一段正文，再使用"+(kind==ActionKind.Continue?"续写":"摘要")+"。");return;}
+                if((kind==ActionKind.Continue||kind==ActionKind.Summary||kind==ActionKind.Check)&&string.IsNullOrWhiteSpace(book.Chapters[index].Text)){
+                    Status("请先写入正文。");return;}
                 string prompt=Writing.Prompt(book,index,kind,Value("Wish"));
                 var training=new Training(library.Root,book);
                 if(book.UseStyleExamples && (kind==ActionKind.Write||kind==ActionKind.Continue))
@@ -149,15 +166,16 @@ namespace NovelForge {
                     job=active;SetBusy(true);
                     bool local=!string.IsNullOrEmpty(book.LocalModel);
                     Status("AI 正在写作 · "+(local?"本地模型":library.Prefs.Engine=="api"?library.Prefs.Model:"本机 Codex")+" · 可点击停止生成");
-                    string raw=local?(await training.Generate(book.LocalModel,prompt,false,768,new Progress<string>(Status),active.Token)).Text
-                        :await Engine.Generate(library.Prefs,prompt,active.Token);
+                    string raw=await GenerateRequest(prompt,768,new Progress<string>(Status),active.Token);
                     if(closing||active.IsCancellationRequested)return;
-                    string target=kind==ActionKind.Outline?"全书大纲":kind==ActionKind.Plan?"本章细纲":kind==ActionKind.Summary?"章末摘要":"正文";
+                    string target=kind==ActionKind.Outline?"全书大纲":kind==ActionKind.Plan?"本章细纲":
+                        kind==ActionKind.Summary?"章末摘要":kind==ActionKind.Check?"连续性检查":"正文";
                     string selected=Dialogs.Review(Window,"审阅 AI 生成稿 · "+target,raw,target,kind==ActionKind.Continue);
                     if(selected==null){Status("已放弃这份生成稿");return;}
                     Writing.Apply(book,index,kind,selected);
                     LoadSelection();changed=true;Save();
-                    Get<TabControl>("Tabs").SelectedIndex=kind==ActionKind.Outline?2:kind==ActionKind.Plan||kind==ActionKind.Summary?1:0;
+                    Get<TabControl>("Tabs").SelectedIndex=kind==ActionKind.Outline?2:
+                        kind==ActionKind.Plan||kind==ActionKind.Summary||kind==ActionKind.Check?1:0;
                     Status("已写入"+target+"并保存");
                 }
             }catch(OperationCanceledException){if(!closing)Status("已停止生成，原稿已保留");}
